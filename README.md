@@ -1,6 +1,6 @@
 # Arch Updater
 
-Update packages from AUR and pacman repository. Update via pacman and yay
+Update packages from the Arch repositories and AUR.
 
 ![Arch Updater](preview.jpg)
 

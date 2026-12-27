@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "id": "archupdater.packages",
-  "name": "@saivan",
+  "name": "@name",
   "version": "1.0.0",
-  "description": "Fast button to Arch update packages",
+  "description": "@description",
   "authors": ["saivan"],
   "license": "MIT",
   "api": 1,

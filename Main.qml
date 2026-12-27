@@ -1,5 +1,5 @@
 import QtQuick
-import Quickshell.Io
+import Quickshell
 import qs.sdk
 
 PluginMain {
@@ -12,10 +12,11 @@ PluginMain {
     property bool pacmanFailed: false
     property bool yayFailed: false
     property bool yayUnavailable: false
+    property double lastCheck: 0
+    property string updateNotice: ""
 
     function parsePackages(output, source) {
-        const lines = output.trim().split("\n").filter(line => line.length > 0);
-        return lines.map(line => {
+        return output.trim().split("\n").filter(line => line.length > 0 && !line.includes("[ignored]")).map(line => {
             const match = line.match(/^(.+?)\s+([^\s]+)\s+->\s+([^\s]+)$/);
             return match
                 ? { name: match[1], current: match[2], next: match[3], source: source }
@@ -23,76 +24,78 @@ PluginMain {
         });
     }
 
-    function refresh() {
+    function finishCheck() {
+        loading = false;
+        lastCheck = Date.now();
+        if (updateNotice.length > 0)
+            status = updateNotice;
+        else if (yayUnavailable)
+            status = plugin.t("yay_missing", "Could not check AUR updates. Install yay to include AUR packages.");
+        else if (yayFailed)
+            status = plugin.t("yay_check_error", "Could not check AUR updates. Check yay and your network connection.");
+        else if (pacmanFailed)
+            status = plugin.t("pacman_check_error", "Could not check repository updates. Install pacman-contrib and check your network connection.");
+        else if (packages.length === 0)
+            status = plugin.t("up_to_date", "System is up to date");
+        else
+            status = "";
+    }
+
+    function refresh(keepUpdateNotice) {
         if (loading || updating) return;
+        if (!keepUpdateNotice) updateNotice = "";
         loading = true;
         pacmanFailed = false;
         yayFailed = false;
         yayUnavailable = false;
         packages = [];
         status = plugin.t("checking", "Checking pacman and AUR updates…");
-        pacmanCheck.running = true;
+        plugin.exec(["checkupdates"], (exitCode, stdout, stderr) => {
+            root.pacmanFailed = exitCode !== 0 && exitCode !== 2;
+            if (!root.pacmanFailed)
+                root.packages = root.parsePackages(stdout || "", "pacman");
+            plugin.exec(["yay", "-Qua"], (yayExit, yayStdout, yayStderr) => {
+                root.yayUnavailable = yayExit === -1;
+                root.yayFailed = yayExit !== 0 && yayExit !== 1 && !root.yayUnavailable;
+                if (!root.yayFailed && !root.yayUnavailable)
+                    root.packages = root.packages.concat(root.parsePackages(yayStdout || "", "AUR"));
+                root.finishCheck();
+            });
+        });
     }
 
     function updateAll() {
         if (updating || packages.length === 0) return;
         updating = true;
+        updateNotice = plugin.t("update_started", "Update started in the terminal. Review prompts and results there.");
         status = plugin.t("updating", "Updating repository and AUR packages…");
-        systemUpdate.running = true;
-    }
-
-    Process {
-        id: pacmanCheck
-        command: ["pacman", "-Qu"]
-        stdout: StdioCollector { id: pacmanOutput }
-        stderr: StdioCollector { id: pacmanError }
-        onExited: (exitCode, exitStatus) => {
-            // pacman -Qu returns 1 when there are no upgrades, with no error output.
-            root.pacmanFailed = exitCode !== 0 && pacmanError.text.trim().length > 0;
-            if (!root.pacmanFailed)
-                root.packages = root.parsePackages(pacmanOutput.text, "pacman");
-            yayCheck.running = true;
-        }
-    }
-
-    Process {
-        id: yayCheck
-        command: ["yay", "-Qua"]
-        stdout: StdioCollector { id: yayOutput }
-        stderr: StdioCollector { id: yayError }
-        onExited: (exitCode, exitStatus) => {
-            // yay also returns 1 for an empty upgrade list. Treat only actual stderr as failure.
-            root.yayFailed = exitCode !== 0 && yayError.text.trim().length > 0;
-            root.yayUnavailable = exitCode === 127;
-            if (!root.yayFailed)
-                root.packages = root.packages.concat(root.parsePackages(yayOutput.text, "AUR"));
-            root.loading = false;
-            if (root.yayUnavailable)
-                root.status = plugin.t("yay_missing", "Could not check AUR updates. Install yay to include AUR packages.");
-            else if (root.yayFailed)
-                root.status = plugin.t("yay_check_error", "Could not check AUR updates. Check yay and your network connection.");
-            else if (root.pacmanFailed)
-                root.status = plugin.t("pacman_check_error", "Could not check repository updates.");
-            else if (root.packages.length === 0)
-                root.status = plugin.t("up_to_date", "System is up to date");
-            else
-                root.status = "";
-        }
-    }
-
-    Process {
-        id: systemUpdate
-        command: ["kitty", "--title", "Arch Updates", "sh", "-lc",
-                  root.yayUnavailable
-                    ? "sudo pacman -Syu --noconfirm"
-                    : "yay -Syu --noconfirm"]
-        onExited: (exitCode, exitStatus) => {
+        plugin.exec(["sh", "-lc", "for t in \"${TERMINAL:-}\" kitty alacritty foot wezterm gnome-terminal konsole xterm; do [ -n \"$t\" ] || continue; command -v \"$t\" 2>/dev/null && exit 0; done; exit 1"], (exitCode, stdout, stderr) => {
+            const terminal = (stdout || "").trim().split("\n")[0];
+            if (exitCode !== 0 || !terminal) {
+                root.updating = false;
+                root.updateNotice = "";
+                root.status = plugin.t("terminal_missing", "No supported terminal found. Set $TERMINAL or install kitty, alacritty, foot, wezterm, gnome-terminal, konsole, or xterm.");
+                return;
+            }
+            const command = root.yayUnavailable
+                ? "sudo pacman -Syu"
+                : "yay -Syu";
+            const script = command + "; result=$?; echo; if [ $result -eq 0 ]; then echo 'Update completed.'; else echo \"Update failed (exit code $result).\"; fi; echo 'Press any key to close this terminal.'; IFS= read -r -n 1 _; exit $result";
+            let args;
+            if (terminal.endsWith("kitty")) args = [terminal, "--title", "Arch Updates", "bash", "-lc", script];
+            else if (["gnome-terminal"].some(name => terminal.endsWith(name))) args = [terminal, "--", "bash", "-lc", script];
+            else args = [terminal, "-e", "bash", "-lc", script];
+            Quickshell.execDetached(args);
             root.updating = false;
-            root.status = exitCode === 0
-                ? plugin.t("update_done", "Update completed")
-                : plugin.t("update_error", "Update failed; see the terminal for details");
-            root.refresh();
-        }
+            root.refresh(true);
+        });
+    }
+
+    Timer {
+        interval: 3 * 60 * 60 * 1000
+        repeat: true
+        running: true
+        onTriggered: root.refresh()
     }
 
     Ipc {

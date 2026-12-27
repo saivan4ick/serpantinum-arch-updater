@@ -5,6 +5,11 @@ import qs.sdk
 Popup {
     id: root
 
+    onVisibleChanged: {
+        if (visible && plugin.main && !plugin.main.loading && !plugin.main.updating)
+            plugin.main.refresh();
+    }
+
     PluginCard {
         anchors.fill: parent
 
@@ -48,7 +53,7 @@ Popup {
                     width: packageList.width
                     height: plugin.s(48)
                     radius: plugin.s(6)
-                    color: Qt.rgba(1, 1, 1, 0.045)
+                    color: plugin.theme.surface1
 
                     Column {
                         anchors.fill: parent
