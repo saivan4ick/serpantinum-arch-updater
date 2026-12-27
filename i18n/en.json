@@ -1,0 +1,17 @@
+{
+  "name": "Arch Updates",
+  "description": "View available Arch Linux package updates and update the system",
+  "bar_tooltip": "Click to view and update packages",
+  "refresh": "Refresh",
+  "checking": "Checking pacman and AUR updates…",
+  "updating": "Updating repository and AUR packages…",
+  "up_to_date": "System is up to date",
+  "pacman_check_error": "Could not check repository updates.",
+  "yay_missing": "Could not check AUR updates. Install yay to include AUR packages.",
+  "yay_check_error": "Could not check AUR updates. Check yay and your network connection.",
+  "update_done": "Update completed",
+  "update_error": "Update failed or was cancelled",
+  "no_packages": "No packages to update",
+  "packages": "packages",
+  "update_all": "Update all"
+}

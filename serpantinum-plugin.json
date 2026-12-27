@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "archupdater.packages",
+  "name": "@saivan",
+  "version": "1.0.0",
+  "description": "Fast button to Arch update packages",
+  "authors": ["saivan"],
+  "license": "MIT",
+  "api": 1,
+  "icon": "󰏖",
+  "i18n": "i18n",
+  "main": "Main.qml",
+  "contributes": {
+    "barModules": [
+      { "id": "packages", "name": "@name", "icon": "󰏖", "face": "BarCounter.qml" }
+    ],
+    "popups": [
+      { "id": "packages", "file": "CounterPopup.qml", "width": 380, "height": 460, "anchor": "bar" }
+    ]
+  }
+}
