@@ -6,7 +6,7 @@ Popup {
     id: root
 
     onVisibleChanged: {
-        if (visible && plugin.main && !plugin.main.loading && !plugin.main.updating)
+        if (visible && plugin.main && plugin.main.updateNotice.length > 0 && !plugin.main.loading && !plugin.main.updating)
             plugin.main.refresh();
     }
 
@@ -93,7 +93,7 @@ Popup {
                 }
                 PluginButton {
                     text: plugin.main && plugin.main.updating ? plugin.t("updating", "Updating…") : plugin.t("update_all", "Update all")
-                    enabled: plugin.main && plugin.main.packages.length > 0 && !plugin.main.updating && !plugin.main.loading
+                    enabled: plugin.main && plugin.main.packages.length > 0 && !plugin.main.updating && !plugin.main.loading && plugin.main.updateNotice.length === 0
                     onClicked: if (plugin.main) plugin.main.updateAll()
                 }
             }

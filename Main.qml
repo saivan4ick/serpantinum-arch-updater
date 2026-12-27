@@ -10,8 +10,10 @@ PluginMain {
     property bool loading: false
     property bool updating: false
     property bool pacmanFailed: false
+    property bool pacmanUnavailable: false
     property bool yayFailed: false
     property bool yayUnavailable: false
+    property bool checkFailed: false
     property double lastCheck: 0
     property string updateNotice: ""
 
@@ -24,11 +26,20 @@ PluginMain {
         });
     }
 
+    function commandUnavailable(exitCode, stderr) {
+        const error = (stderr || "").toLowerCase();
+        return exitCode === -1 || exitCode === 127 || error.includes("not found") || error.includes("no such file");
+    }
+
     function finishCheck() {
         loading = false;
         lastCheck = Date.now();
         if (updateNotice.length > 0)
             status = updateNotice;
+        else if (pacmanUnavailable && yayUnavailable)
+            status = plugin.t("pacman_yay_missing", "Could not check updates. Install pacman-contrib for repository updates and yay for AUR updates.");
+        else if (pacmanUnavailable)
+            status = plugin.t("pacman_missing", "Could not check repository updates. Install pacman-contrib and check your network connection.");
         else if (yayUnavailable)
             status = plugin.t("yay_missing", "Could not check AUR updates. Install yay to include AUR packages.");
         else if (yayFailed)
@@ -46,22 +57,35 @@ PluginMain {
         if (!keepUpdateNotice) updateNotice = "";
         loading = true;
         pacmanFailed = false;
+        pacmanUnavailable = false;
         yayFailed = false;
         yayUnavailable = false;
-        packages = [];
+        checkFailed = false;
         status = plugin.t("checking", "Checking pacman and AUR updates…");
-        plugin.exec(["checkupdates"], (exitCode, stdout, stderr) => {
+        const pacmanRequest = plugin.exec(["checkupdates"], (exitCode, stdout, stderr) => {
+            root.pacmanUnavailable = root.commandUnavailable(exitCode, stderr);
             root.pacmanFailed = exitCode !== 0 && exitCode !== 2;
-            if (!root.pacmanFailed)
-                root.packages = root.parsePackages(stdout || "", "pacman");
-            plugin.exec(["yay", "-Qua"], (yayExit, yayStdout, yayStderr) => {
-                root.yayUnavailable = yayExit === -1;
+            const pacmanPackages = !root.pacmanFailed ? root.parsePackages(stdout || "", "pacman") : [];
+            const yayRequest = plugin.exec(["yay", "-Qua"], (yayExit, yayStdout, yayStderr) => {
+                root.yayUnavailable = root.commandUnavailable(yayExit, yayStderr);
                 root.yayFailed = yayExit !== 0 && yayExit !== 1 && !root.yayUnavailable;
-                if (!root.yayFailed && !root.yayUnavailable)
-                    root.packages = root.packages.concat(root.parsePackages(yayStdout || "", "AUR"));
+                root.checkFailed = root.pacmanFailed || root.yayFailed || root.yayUnavailable;
+                if (!root.checkFailed)
+                    root.packages = pacmanPackages.concat(root.parsePackages(yayStdout || "", "AUR"));
                 root.finishCheck();
             });
+            if (yayRequest === false) {
+                root.loading = false;
+                root.checkFailed = true;
+                root.yayFailed = true;
+                root.status = plugin.t("command_permission_error", "Permission to run update checks was denied.");
+            }
         });
+        if (pacmanRequest === false) {
+            loading = false;
+            checkFailed = true;
+            status = plugin.t("command_permission_error", "Permission to run update checks was denied.");
+        }
     }
 
     function updateAll() {
@@ -69,7 +93,7 @@ PluginMain {
         updating = true;
         updateNotice = plugin.t("update_started", "Update started in the terminal. Review prompts and results there.");
         status = plugin.t("updating", "Updating repository and AUR packages…");
-        plugin.exec(["sh", "-lc", "for t in \"${TERMINAL:-}\" kitty alacritty foot wezterm gnome-terminal konsole xterm; do [ -n \"$t\" ] || continue; command -v \"$t\" 2>/dev/null && exit 0; done; exit 1"], (exitCode, stdout, stderr) => {
+        const terminalRequest = plugin.exec(["sh", "-lc", "for t in \"${TERMINAL:-}\" kitty alacritty foot wezterm gnome-terminal konsole xterm; do [ -n \"$t\" ] || continue; command -v \"$t\" 2>/dev/null && exit 0; done; exit 1"], (exitCode, stdout, stderr) => {
             const terminal = (stdout || "").trim().split("\n")[0];
             if (exitCode !== 0 || !terminal) {
                 root.updating = false;
@@ -87,8 +111,12 @@ PluginMain {
             else args = [terminal, "-e", "bash", "-lc", script];
             Quickshell.execDetached(args);
             root.updating = false;
-            root.refresh(true);
         });
+        if (terminalRequest === false) {
+            updating = false;
+            updateNotice = "";
+            status = plugin.t("command_permission_error", "Permission to run update commands was denied.");
+        }
     }
 
     Timer {
