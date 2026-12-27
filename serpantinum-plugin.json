@@ -10,6 +10,7 @@
   "icon": "󰏖",
   "i18n": "i18n",
   "main": "Main.qml",
+  "permissions": ["exec"],
   "contributes": {
     "barModules": [
       { "id": "packages", "name": "@name", "icon": "󰏖", "face": "BarCounter.qml" }
