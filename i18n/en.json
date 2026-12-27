@@ -1,5 +1,5 @@
 {
-  "name": "Arch Updates",
+  "name": "Arch updates",
   "description": "View available Arch Linux package updates and update the system",
   "bar_tooltip": "Click to view and update packages",
   "refresh": "Refresh",
@@ -12,7 +12,7 @@
   "yay_missing": "Could not check AUR updates. Install yay to include AUR packages.",
   "yay_check_error": "Could not check AUR updates. Check yay and your network connection.",
   "update_started": "Update started in the terminal. Review prompts and results there.",
-  "terminal_missing": "No supported terminal found. Set $TERMINAL or install emulator terminal.",
+  "terminal_missing": "No supported terminal found. Set $TERMINAL or install kitty, alacritty, foot, wezterm, gnome-terminal, konsole, or xterm.",
   "command_permission_error": "Permission to run update commands was denied.",
   "no_packages": "No packages to update",
   "packages": "packages",

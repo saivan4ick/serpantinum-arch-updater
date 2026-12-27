@@ -17,7 +17,7 @@ BarFace {
             anchors.verticalCenter: parent.verticalCenter
         }
         PluginText {
-            text: plugin.main && !plugin.main.checkFailed ? String(plugin.main.packages.length) : "—"
+            text: plugin.main && plugin.main.lastCheck > 0 && !plugin.main.checkFailed ? String(plugin.main.packages.length) : "—"
             font.pixelSize: root.s(13)
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter
@@ -34,7 +34,7 @@ BarFace {
             anchors.horizontalCenter: parent.horizontalCenter
         }
         PluginText {
-            text: plugin.main && !plugin.main.checkFailed ? String(plugin.main.packages.length) : "—"
+            text: plugin.main && plugin.main.lastCheck > 0 && !plugin.main.checkFailed ? String(plugin.main.packages.length) : "—"
             font.pixelSize: root.s(13)
             font.bold: true
             anchors.horizontalCenter: parent.horizontalCenter

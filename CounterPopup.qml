@@ -52,7 +52,7 @@ Popup {
                     required property var modelData
                     width: packageList.width
                     height: plugin.s(48)
-                    radius: plugin.s(6)
+                    radius: plugin.theme.borderRadius
                     color: plugin.theme.surface1
 
                     Column {
@@ -61,17 +61,25 @@ Popup {
                         spacing: plugin.s(2)
                         PluginText {
                             width: parent.width
-                            text: "[" + modelData.source + "]  " + modelData.name
+                            text: modelData.name
                             font.bold: true
                             elide: Text.ElideRight
                         }
-                        PluginText {
+                        RowLayout {
                             width: parent.width
-                            visible: modelData.current.length > 0
-                            text: modelData.current.length > 0 ? modelData.current + "  →  " + modelData.next : ""
-                            opacity: 0.7
-                            font.pixelSize: plugin.s(11)
-                            elide: Text.ElideRight
+                            PluginText {
+                                Layout.fillWidth: true
+                                visible: modelData.current.length > 0
+                                text: modelData.current.length > 0 ? modelData.current + "  →  " + modelData.next : ""
+                                opacity: 0.7
+                                font.pixelSize: plugin.s(11)
+                                elide: Text.ElideRight
+                            }
+                            PluginText {
+                                text: modelData.source
+                                color: plugin.theme.subtext0
+                                font.pixelSize: plugin.s(11)
+                            }
                         }
                     }
                 }
